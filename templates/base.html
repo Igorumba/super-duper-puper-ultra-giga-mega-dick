@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Geologica:wght@300;400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='main.css') }}">
+    <title>{% block title %}Серце поруч{% endblock %}</title>
+</head>
+<body>
+
+<nav class="navbar">
+    <a href="/" class="nav-logo">
+        <span class="logo-heart">♡</span>
+        <span>Серце поруч</span>
+    </a>
+    <ul class="nav-links">
+        <li><a href="/">Всі збори</a></li>
+        {% if user_id %}
+            <li><a href="/my-campaign">Мій пост</a></li>
+            <li class="nav-user">{{ login }}</li>
+            <li><a href="/logout" class="btn-nav-outline">Вийти</a></li>
+        {% else %}
+            <li><a href="/login" class="btn-nav-outline">Увійти</a></li>
+            <li><a href="/register" class="btn-nav-fill">Реєстрація</a></li>
+        {% endif %}
+    </ul>
+</nav>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        <div class="flash-container">
+            {% for category, message in messages %}
+                <div class="flash flash-{{ category }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+{% endwith %}
+
+<main>
+    {% block body %}{% endblock %}
+</main>
+
+<footer class="footer">
+    <div class="footer-inner">
+        <span class="logo-heart">♡</span>
+        <span>Серце поруч — платформа підтримки людей</span>
+        <span class="footer-copy">© 2026</span>
+    </div>
+</footer>
+
+</body>
+</html>

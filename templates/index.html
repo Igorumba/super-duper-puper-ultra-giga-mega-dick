@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Серце поруч — збори коштів{% endblock %}
+
+{% block body %}
+<section class="hero">
+    <div class="hero-text">
+        <h1>Допомагаємо<br><em>разом</em></h1>
+        <p>Платформа для збору коштів людям, які потребують підтримки.<br>
+           Кожна гривня — це крок до одужання.</p>
+        {% if not user_id %}
+            <a href="/register" class="btn-primary">Створити збір</a>
+        {% else %}
+            <a href="/my-campaign" class="btn-primary">Мій збір</a>
+        {% endif %}
+    </div>
+    <div class="hero-deco">
+        <div class="deco-ring r1"></div>
+        <div class="deco-ring r2"></div>
+        <div class="deco-ring r3"></div>
+        <span class="deco-big-heart">♡</span>
+    </div>
+</section>
+
+<section class="campaigns-section">
+    <h2 class="section-title">Активні збори</h2>
+
+    {% if campaigns %}
+    <div class="campaigns-grid">
+        {% for c in campaigns %}
+        <a href="/campaign/{{ c.campaign_id }}" class="campaign-card">
+            <div class="card-img-wrap">
+                {% if c.image %}
+                    <img src="{{ url_for('static', filename='uploads/' + c.image) }}" alt="{{ c.title }}">
+                {% else %}
+                    <div class="card-img-placeholder">♡</div>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                <p class="card-author">@{{ c.login }}</p>
+                <h3 class="card-title">{{ c.title }}</h3>
+                <p class="card-desc">{{ c.description[:120] }}{% if c.description|length > 120 %}…{% endif %}</p>
+                <div class="progress-wrap">
+                    <div class="progress-bar">
+                        {% set pct = [(c.current_amount / c.target_amount * 100)|int, 100]|min if c.target_amount > 0 else 0 %}
+                        <div class="progress-fill" style="width:{{ pct }}%"></div>
+                    </div>
+                    <div class="progress-labels">
+                        <span class="collected">{{ '{:,.0f}'.format(c.current_amount) }} ₴</span>
+                        <span class="goal">з {{ '{:,.0f}'.format(c.target_amount) }} ₴</span>
+                    </div>
+                </div>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <span class="empty-heart">♡</span>
+        <p>Поки немає активних зборів.<br>Будьте першим!</p>
+        <a href="/register" class="btn-primary">Створити збір</a>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}{{ campaign.title }} — Серце поруч{% endblock %}
+
+{% block body %}
+<div class="campaign-page">
+    <div class="campaign-hero">
+        {% if campaign.image %}
+            <div class="campaign-img-wrap">
+                <img src="{{ url_for('static', filename='uploads/' + campaign.image) }}" alt="{{ campaign.title }}">
+            </div>
+        {% endif %}
+
+        <div class="campaign-meta">
+            <p class="campaign-author">@{{ campaign.login }}</p>
+            <h1 class="campaign-title">{{ campaign.title }}</h1>
+            <p class="campaign-desc">{{ campaign.description }}</p>
+
+            <div class="big-progress">
+                <div class="big-progress-bar">
+                    <div class="big-progress-fill" style="width:{{ percent }}%"></div>
+                </div>
+                <div class="big-progress-labels">
+                    <span class="big-collected">{{ '{:,.0f}'.format(campaign.current_amount) }} ₴</span>
+                    <span class="big-percent">{{ percent }}%</span>
+                    <span class="big-goal">з {{ '{:,.0f}'.format(campaign.target_amount) }} ₴</span>
+                </div>
+            </div>
+
+            {% if campaign.card_number %}
+            <div class="card-block">
+                <h4>💳 Реквізити для переказу</h4>
+                <div class="card-visual">
+                    <div class="card-bank">{{ campaign.bank_name or 'Банк' }}</div>
+                    <div class="card-num">{{ campaign.card_number }}</div>
+                    <div class="card-holder-name">{{ campaign.card_holder }}</div>
+                </div>
+                <button class="btn-copy" onclick="copyCard()">Скопіювати номер</button>
+            </div>
+            {% endif %}
+
+            {% if user_id == campaign.user_id %}
+                <a href="/my-campaign" class="btn-outline mt-1">✏️ Редагувати</a>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if campaign.story %}
+    <div class="campaign-story">
+        <h2>Історія</h2>
+        <div class="story-text">{{ campaign.story | replace('\n', '<br>') | safe }}</div>
+    </div>
+    {% endif %}
+
+    <div class="donate-section">
+        <h2>Підтримати 💙</h2>
+        <form method="POST" action="/campaign/{{ campaign.campaign_id }}/donate" class="donate-form">
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Ваше ім'я</label>
+                    <input type="text" name="donor_name" placeholder="Анонім">
+                </div>
+                <div class="form-group">
+                    <label>Сума (₴)</label>
+                    <input type="number" name="amount" placeholder="500" min="1" step="0.01" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Коментар <span class="hint">(необов'язково)</span></label>
+                <input type="text" name="comment" placeholder="Слова підтримки...">
+            </div>
+            <button type="submit" class="btn-primary btn-full">Відмітити переказ</button>
+            <p class="donate-note">⚠️ Відмітка не переказує гроші автоматично — скористайтесь реквізитами вище.</p>
+        </form>
+    </div>
+
+    {% if donations %}
+    <div class="donations-list">
+        <h2>Підтримали ({{ donations|length }})</h2>
+        {% for d in donations %}
+        <div class="donation-item">
+            <div class="donation-avatar">{{ d.donor_name[0]|upper }}</div>
+            <div class="donation-body">
+                <div class="donation-top">
+                    <strong>{{ d.donor_name }}</strong>
+                    <span class="donation-amount">+{{ '{:,.0f}'.format(d.amount) }} ₴</span>
+                </div>
+                {% if d.comment %}
+                    <p class="donation-comment">{{ d.comment }}</p>
+                {% endif %}
+                <p class="donation-date">{{ d.donated_at[:16] }}</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+
+<script>
+function copyCard() {
+    const num = "{{ campaign.card_number }}";
+    navigator.clipboard.writeText(num.replace(/\s/g, '')).then(() => {
+        const btn = document.querySelector('.btn-copy');
+        btn.textContent = '✓ Скопійовано!';
+        setTimeout(() => btn.textContent = 'Скопіювати номер', 2000);
+    });
+}
+</script>
+{% endblock %}

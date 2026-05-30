@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Реєстрація — Серце поруч{% endblock %}
+
+{% block body %}
+<div class="auth-page">
+    <div class="auth-card">
+        <div class="auth-header">
+            <span class="auth-heart">♡</span>
+            <h2>Створити акаунт</h2>
+            <p>Зареєструйтесь, щоб відкрити збір для себе або близьких</p>
+        </div>
+
+        <form method="POST" class="auth-form">
+            <div class="form-group">
+                <label for="login">Логін</label>
+                <input type="text" id="login" name="login" placeholder="your_name" required>
+            </div>
+            <div class="form-group">
+                <label for="password">Пароль</label>
+                <input type="password" id="password" name="password" placeholder="Мінімум 6 символів" required>
+            </div>
+            <div class="form-group">
+                <label for="password2">Повторіть пароль</label>
+                <input type="password" id="password2" name="password2" placeholder="Ще раз пароль" required>
+            </div>
+            <button type="submit" class="btn-primary btn-full">Зареєструватись</button>
+        </form>
+
+        <p class="auth-switch">Вже є акаунт? <a href="/login">Увійти</a></p>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Вхід — Серце поруч{% endblock %}
+
+{% block body %}
+<div class="auth-page">
+    <div class="auth-card">
+        <div class="auth-header">
+            <span class="auth-heart">♡</span>
+            <h2>Увійти</h2>
+            <p>Раді бачити вас знову</p>
+        </div>
+
+        <form method="POST" class="auth-form">
+            <div class="form-group">
+                <label for="login">Логін</label>
+                <input type="text" id="login" name="login" placeholder="your_name" required>
+            </div>
+            <div class="form-group">
+                <label for="password">Пароль</label>
+                <input type="password" id="password" name="password" placeholder="Ваш пароль" required>
+            </div>
+            <button type="submit" class="btn-primary btn-full">Увійти</button>
+        </form>
+
+        <p class="auth-switch">Немає акаунту? <a href="/register">Зареєструватись</a></p>
+    </div>
+</div>
+{% endblock %}

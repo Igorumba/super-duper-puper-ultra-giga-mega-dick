@@ -1,32 +1,44 @@
-{% extends "base.html" %}
-{% block title %}Реєстрація — Серце поруч{% endblock %}
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>Реєстрація</title>
+</head>
+<body>
 
-{% block body %}
-<div class="auth-page">
-    <div class="auth-card">
-        <div class="auth-header">
-            <span class="auth-heart">♡</span>
-            <h2>Створити акаунт</h2>
-            <p>Зареєструйтесь, щоб відкрити збір для себе або близьких</p>
-        </div>
+<h2>Реєстрація</h2>
 
-        <form method="POST" class="auth-form">
-            <div class="form-group">
-                <label for="login">Логін</label>
-                <input type="text" id="login" name="login" placeholder="your_name" required>
-            </div>
-            <div class="form-group">
-                <label for="password">Пароль</label>
-                <input type="password" id="password" name="password" placeholder="Мінімум 6 символів" required>
-            </div>
-            <div class="form-group">
-                <label for="password2">Повторіть пароль</label>
-                <input type="password" id="password2" name="password2" placeholder="Ще раз пароль" required>
-            </div>
-            <button type="submit" class="btn-primary btn-full">Зареєструватись</button>
-        </form>
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}
+    <p style="color: {% if category == 'success' %}green{% else %}red{% endif %};">{{ message }}</p>
+  {% endfor %}
+{% endwith %}
 
-        <p class="auth-switch">Вже є акаунт? <a href="/login">Увійти</a></p>
-    </div>
-</div>
-{% endblock %}
+{% if error %}
+  <p style="color: red;">{{ error }}</p>
+{% endif %}
+
+<form method="POST" action="/register">
+    <label>Ім'я:<br>
+        <input type="text" name="name" required>
+    </label><br><br>
+
+    <label>Логін:<br>
+        <input type="text" name="login" required>
+    </label><br><br>
+
+    <label>Пароль:<br>
+        <input type="password" name="password" required>
+    </label><br><br>
+
+    <label>Підтвердити пароль:<br>
+        <input type="password" name="confirm" required>
+    </label><br><br>
+
+    <button type="submit">Зареєструватись</button>
+</form>
+
+<p>Вже є акаунт? <a href="/login">Увійти</a></p>
+
+</body>
+</html>

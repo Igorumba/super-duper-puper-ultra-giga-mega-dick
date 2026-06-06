@@ -1,12 +1,11 @@
 import sqlite3
+import hashlib
 from settings import *
-
 
 conn = None
 cursor = None
 
 
-# Відкрити з'єднання з базою даних
 def open_db():
     global conn, cursor
     conn = sqlite3.connect(PATH_DB)
@@ -15,7 +14,6 @@ def open_db():
     cursor.execute('PRAGMA foreign_keys = ON')
 
 
-# Закрити з'єднання з базою даних
 def close_db():
     if cursor:
         cursor.close()
@@ -23,7 +21,6 @@ def close_db():
         conn.close()
 
 
-# Виконати SQL-запит
 def execute(query, params=None):
     if params is None:
         cursor.execute(query)
@@ -32,41 +29,48 @@ def execute(query, params=None):
     conn.commit()
 
 
-# Створити таблиці в базі даних
+# ── Створення таблиць ──────────────────────────────────────────────────────────
+
 def create_tables():
     open_db()
 
-    # Таблиця зборів (наприклад, окремі пацієнти або напрямки лікування)
-    execute('''
-        CREATE TABLE IF NOT EXISTS campaigns (
-            campaign_id INTEGER PRIMARY KEY AUTOINCREMENT,
-            title TEXT NOT NULL,
-            description TEXT NOT NULL,
-            target_amount REAL NOT NULL,      -- Цільова сума (наприклад, 500000)
-            current_amount REAL DEFAULT 0,    -- Скільки вже зібрано
-            image TEXT                        -- Фото пацієнта/лікарні
-        )
-    ''')
-
-    # Таблиця користувачів/адмінів (хто може редагувати сайт)
     execute('''
         CREATE TABLE IF NOT EXISTS users (
-            user_id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT,
-            login TEXT NOT NULL,
-            password TEXT NOT NULL
+            user_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+            name       TEXT,
+            image      TEXT,
+            login      TEXT NOT NULL UNIQUE,
+            password   TEXT NOT NULL,
+            description_short TEXT,
+            description TEXT
         )
     ''')
 
-    # Таблиця благодійників (історія донатів для виведення на сайті)
+    execute('''
+        CREATE TABLE IF NOT EXISTS campaigns (
+            campaign_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id        INTEGER NOT NULL,
+            title          TEXT NOT NULL,
+            description    TEXT NOT NULL,
+            story          TEXT,
+            target_amount  REAL NOT NULL,
+            current_amount REAL DEFAULT 0,
+            image          TEXT,
+            card_number    TEXT,
+            card_holder    TEXT,
+            bank_name      TEXT,
+            FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+        )
+    ''')
+
     execute('''
         CREATE TABLE IF NOT EXISTS donations (
             donation_id INTEGER PRIMARY KEY AUTOINCREMENT,
             campaign_id INTEGER NOT NULL,
-            donor_name TEXT DEFAULT 'Анонім',
-            amount REAL NOT NULL,
-            comment TEXT,
-            datetime TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            donor_name  TEXT DEFAULT 'Анонім',
+            amount      REAL NOT NULL,
+            comment     TEXT,
+            donated_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (campaign_id) REFERENCES campaigns(campaign_id) ON DELETE CASCADE
         )
     ''')
@@ -74,131 +78,143 @@ def create_tables():
     close_db()
 
 
-# Отримати одного користувача
-def get_user():
+# ── Користувачі ────────────────────────────────────────────────────────────────
+
+def register_user(name, login, password):
+    hashed = hashlib.sha256(password.encode()).hexdigest()
+    try:
+        open_db()
+        execute('INSERT INTO users (name, login, password) VALUES (?, ?, ?)', [name, login, hashed])
+        close_db()
+        return True
+    except sqlite3.IntegrityError:
+        close_db()
+        return False
+
+
+def check_credentials(login, password):
+    hashed = hashlib.sha256(password.encode()).hexdigest()
     open_db()
-    cursor.execute('SELECT * FROM users')
+    cursor.execute('SELECT * FROM users WHERE login = ? AND password = ?', [login, hashed])
     user = cursor.fetchone()
     close_db()
     return user
 
 
-# Отримати всі категорії
-def get_categories():
+def get_user_by_id(user_id):
     open_db()
-    cursor.execute('SELECT * FROM categories ORDER BY category_id')
-    categories = cursor.fetchall()
+    cursor.execute('SELECT * FROM users WHERE user_id = ?', [user_id])
+    user = cursor.fetchone()
     close_db()
-    return categories
+    return user
 
 
-# Додати нову категорію
-def add_category(category_name):
-    open_db()
-    execute('INSERT INTO categories (category_name) VALUES (?)', [category_name])
-    close_db()
+# ── Збори ──────────────────────────────────────────────────────────────────────
 
-
-# Отримати всі пости певної категорії
-def get_posts(category_id):
+def get_all_campaigns():
+    """Всі збори з логіном автора (для головної сторінки)."""
     open_db()
     cursor.execute('''
-        SELECT * FROM posts, categories
-        WHERE posts.category_id = categories.category_id
-        AND posts.category_id = ?
-        ORDER BY posts.datetime DESC
-    ''', [category_id])
-    posts = cursor.fetchall()
+        SELECT c.*, u.login
+        FROM campaigns c
+        JOIN users u ON c.user_id = u.user_id
+        ORDER BY c.campaign_id DESC
+    ''')
+    campaigns = cursor.fetchall()
     close_db()
-    return posts
+    return campaigns
 
 
-# Додати новий пост
-def add_post(category_id, text, datetime=None):
+def get_campaign(campaign_id):
+    """Один збір з логіном автора (для сторінки збору)."""
     open_db()
+    cursor.execute('''
+        SELECT c.*, u.login
+        FROM campaigns c
+        JOIN users u ON c.user_id = u.user_id
+        WHERE c.campaign_id = ?
+    ''', [campaign_id])
+    campaign = cursor.fetchone()
+    close_db()
+    return campaign
 
-    if datetime is None:
+
+def get_campaign_by_user(user_id):
+    """Збір конкретного користувача (для /my-campaign)."""
+    open_db()
+    cursor.execute('''
+        SELECT c.*, u.login
+        FROM campaigns c
+        JOIN users u ON c.user_id = u.user_id
+        WHERE c.user_id = ?
+    ''', [user_id])
+    campaign = cursor.fetchone()
+    close_db()
+    return campaign
+
+
+def create_campaign(user_id, title, description, story, target_amount,
+                    image, card_number, card_holder, bank_name):
+    open_db()
+    execute('''
+        INSERT INTO campaigns
+            (user_id, title, description, story, target_amount, image, card_number, card_holder, bank_name)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ''', [user_id, title, description, story, target_amount,
+          image, card_number, card_holder, bank_name])
+    close_db()
+
+
+def update_campaign(campaign_id, title, description, story, target_amount,
+                    image, card_number, card_holder, bank_name):
+    open_db()
+    if image:
         execute('''
-            INSERT INTO posts (category_id, text)
-            VALUES (?, ?)
-        ''', [category_id, text])
+            UPDATE campaigns
+            SET title=?, description=?, story=?, target_amount=?,
+                image=?, card_number=?, card_holder=?, bank_name=?
+            WHERE campaign_id=?
+        ''', [title, description, story, target_amount,
+              image, card_number, card_holder, bank_name, campaign_id])
     else:
         execute('''
-            INSERT INTO posts (category_id, text, datetime)
-            VALUES (?, ?, ?)
-        ''', [category_id, text, datetime])
-
+            UPDATE campaigns
+            SET title=?, description=?, story=?, target_amount=?,
+                card_number=?, card_holder=?, bank_name=?
+            WHERE campaign_id=?
+        ''', [title, description, story, target_amount,
+              card_number, card_holder, bank_name, campaign_id])
     close_db()
 
-# Отримати всі дані користувача
-def get_user():
+
+# ── Донати ─────────────────────────────────────────────────────────────────────
+
+def get_donations(campaign_id):
     open_db()
-    cursor.execute('''SELECT * FROM users''')
-    user = cursor.fetchone()
+    cursor.execute('''
+        SELECT * FROM donations
+        WHERE campaign_id = ?
+        ORDER BY donated_at DESC
+    ''', [campaign_id])
+    donations = cursor.fetchall()
     close_db()
+    return donations
 
-    return user
 
-# Очистити таблиці для тестування
-def clear_tables():
+def add_donation(campaign_id, donor_name, amount, comment):
     open_db()
-    execute('DELETE FROM posts')
-    execute('DELETE FROM categories')
-    execute("DELETE FROM sqlite_sequence WHERE name = 'posts'")
-    execute("DELETE FROM sqlite_sequence WHERE name = 'categories'")
+    execute('''
+        INSERT INTO donations (campaign_id, donor_name, amount, comment)
+        VALUES (?, ?, ?, ?)
+    ''', [campaign_id, donor_name or 'Анонім', amount, comment])
+    execute('''
+        UPDATE campaigns
+        SET current_amount = current_amount + ?
+        WHERE campaign_id = ?
+    ''', [amount, campaign_id])
     close_db()
 
 
-# Вивести пости у зручному вигляді
-def show_posts(category_id):
-    posts = get_posts(category_id)
-
-    for post in posts:
-        print('Текст:', post['text'])
-        print('Категорія:', post['category_name'])
-        print('Дата публікації:', post['datetime'])
-        print('-' * 50)
-
-
-if __name__ == "__main__":
+if __name__ == '__main__':
     create_tables()
-    clear_tables()
-
-    # Додаємо категорії
-    add_category('gamedev')
-    add_category('web')
-    add_category('personal')
-
-    # Додаємо пости
-    add_post(
-        1,
-        'На цьому модулі я створив свою першу просту мобільну гру та навчився працювати з основними елементами гри.',
-        '2026-03-14 18:40' # Можна вказати дату явно або вона буде встановлена за замовчуванням як в наступних випадках
-    )
-
-    add_post(
-        1,
-        'На цьому модулі я познайомився з основами створення 3D гри у Godot, навчився працювати з об’єктами сцени та зрозумів, як будуються тривимірні світи.'
-    )
-
-    add_post(
-        2,
-        'Я дізнався, як працюють HTML і CSS, та зрозумів, як створюються прості веб-сторінки.'
-    )
-
-    add_post(
-        3,
-        'Я розповів про гру, яка надихнула мене, і пояснив, чому саме вона мені найбільше подобається.'
-    )
-
-    print('Пости категорії GameDev')
-    print('=' * 50)
-    show_posts(1)
-
-    print('\nПости категорії Web')
-    print('=' * 50)
-    show_posts(2)
-
-    print('\nПости категорії Особисте')
-    print('=' * 50)
-    show_posts(3)
+    print('Таблиці створено.')
